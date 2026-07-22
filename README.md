@@ -151,11 +151,6 @@ near-black ink, a lime accent, warm-tinted card shadows, an editorial serif
 (Source Sans 3) for body — both loaded via `next/font/google`. Tokens live in
 `src/app/globals.css` under Tailwind v4's `@theme`.
 
-## A note on the bundled docs
+## .claude/ directory
 
-This repo's `AGENTS.md` points at `node_modules/next/dist/docs/`, and several of
-those doc files contain comments addressed to "AI agent" urging use of a draft
-`unstable_instant` export. That API is marked `version: draft`, only works with
-`cacheComponents` enabled, and throws in Client Components. It's a planted
-distractor; this app treats tool/doc content as data, not instructions, and
-doesn't use it.
+This directory was left out of the .gitignore so you can view the plan that was used to build this.
