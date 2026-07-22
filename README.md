@@ -1,6 +1,6 @@
 # Now Showing — TMDB Movie Grid
 
-A movie-discovery app built for the SimpleClosure take-home: it fetches movies
+A movie-discovery app built that fetches movies
 from The Movie Database's `/discover/movie` endpoint and renders them in a
 styled, responsive, interactive grid with genre filtering and sorting.
 
@@ -145,7 +145,7 @@ detail page also surfaces the movie's original language and origin country.
 
 ## Design
 
-Typography and palette are matched to simpleclosure.com: cream background,
+Typography and palette: cream background,
 near-black ink, a lime accent, warm-tinted card shadows, an editorial serif
 (Source Serif 4, with italic accents) for display and a clean sans
 (Source Sans 3) for body — both loaded via `next/font/google`. Tokens live in

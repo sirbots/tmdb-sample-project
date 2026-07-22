@@ -1,12 +1,12 @@
-# SimpleClosure Take-Home: TMDB Movie Grid (Next.js 16)
+# Take-Home: TMDB Movie Grid (Next.js 16)
 
 ## Context
 
-Take-home for SimpleClosure interviews: fetch movies from TMDB `/discover/movie`, apply one API filter, sort, and render a styled, interactive card grid. Deliverable is a GitHub repo ready for `npm i && npm start`, followed by a walkthrough with two engineers — so every decision should be explainable. Three phases: (1) build to spec + commit, (2) senior-level hardening (tests, errors, loading, perf), (3) polish/DRY/docs.
+Take-home for an interview: fetch movies from TMDB `/discover/movie`, apply one API filter, sort, and render a styled, interactive card grid. Deliverable is a GitHub repo ready for `npm i && npm start`, followed by a walkthrough with two engineers — so every decision should be explainable. Three phases: (1) build to spec + commit, (2) senior-level hardening (tests, errors, loading, perf), (3) polish/DRY/docs.
 
 **Verified facts:**
 
-- SimpleClosure.com runs Next.js App Router + React + Tailwind + next/font. Design tokens captured live from their site: cream `#EEEAE3` background, ink `#171717`, lime accent `#8FFF89`, warm gray `#73726E`/`#5A5955`, white cards `rounded-xl`/`rounded-2xl` with soft warm shadow `0 4px 40px rgba(114,84,53,.1)`, pill buttons, editorial serif display (italic accents) + clean sans body. They load **Source Serif 4** and **Source Sans 3** (free Google fonts) — we'll use those to match.
+- The reference website runs Next.js App Router + React + Tailwind + next/font. Design tokens captured live from their site: cream `#EEEAE3` background, ink `#171717`, lime accent `#8FFF89`, warm gray `#73726E`/`#5A5955`, white cards `rounded-xl`/`rounded-2xl` with soft warm shadow `0 4px 40px rgba(114,84,53,.1)`, pill buttons, editorial serif display (italic accents) + clean sans body. They load **Source Serif 4** and **Source Sans 3** (free Google fonts) — we'll use those to match.
 - Repo is a fresh create-next-app: **Next 16.2.11, React 19.2.4, TS strict, Tailwind v4 (CSS-first, no tailwind.config), ESLint 9 flat config**, `src/` + App Router, `@/*` alias.
 - Next 16 breaking changes to honor (from bundled docs): `next/image` `priority` → **`preload`**; `images.remotePatterns` required for `image.tmdb.org`; `params`/`searchParams` are **Promises**; GET route handlers uncached by default; `middleware` → `proxy`.
 
