@@ -17,6 +17,8 @@ const movie: TmdbMovie = {
   vote_count: 20000,
   genre_ids: [],
   popularity: 1,
+  adult: false,
+  softcore: false,
 };
 
 describe("FavoriteButton", () => {

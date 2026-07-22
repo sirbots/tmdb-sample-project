@@ -1,6 +1,11 @@
 import "server-only";
 
-import { MIN_VOTE_COUNT, SORT_OPTIONS, type MovieQuery } from "./constants";
+import {
+  HITS_MIN_REVENUE,
+  MIN_VOTE_COUNT,
+  SORT_OPTIONS,
+  type MovieQuery,
+} from "./constants";
 import type {
   DiscoverMovieResponse,
   MovieDetails,
@@ -69,9 +74,40 @@ async function tmdbFetch<T>(
 }
 
 /**
+ * Drops anything flagged adult or softcore. `include_adult=false` already tells
+ * TMDB to exclude adult titles, but we re-check here (and add softcore, which
+ * has no request-level toggle) so a flagged movie never reaches the UI.
+ */
+function excludeMature<T extends { adult: boolean; softcore: boolean }>(
+  movies: T[],
+): T[] {
+  return movies.filter((m) => m.adult === false && m.softcore === false);
+}
+
+/**
+ * Attaches each movie's revenue (only available on the details endpoint, not on
+ * discover) and keeps the box-office hits. This costs one details request per
+ * result, so it only runs when the "Only the hits" filter is on.
+ */
+async function keepHits(movies: TmdbMovie[]): Promise<TmdbMovie[]> {
+  const withRevenue = await Promise.all(
+    movies.map(async (movie) => {
+      try {
+        const details = await getMovie(movie.id);
+        return { ...movie, revenue: details.revenue };
+      } catch {
+        return { ...movie, revenue: 0 };
+      }
+    }),
+  );
+  return withRevenue.filter((m) => (m.revenue ?? 0) > HITS_MIN_REVENUE);
+}
+
+/**
  * GET /discover/movie with the app's filters applied: an always-on vote-count
- * quality floor, adult content excluded, optional genre, and the whitelisted
- * sort. First page only, per the assignment.
+ * quality floor, adult/softcore excluded, optional genre, the whitelisted sort,
+ * and the requested page. When `hitsOnly` is set, results are enriched with
+ * revenue and filtered to box-office hits.
  */
 export async function discoverMovies(
   query: MovieQuery,
@@ -80,12 +116,21 @@ export async function discoverMovies(
     include_adult: "false",
     "vote_count.gte": String(MIN_VOTE_COUNT),
     sort_by: SORT_OPTIONS[query.sort].sortBy,
-    page: "1",
+    page: String(query.page),
   };
   if (query.genreId !== undefined) {
     params.with_genres = String(query.genreId);
   }
-  return tmdbFetch<DiscoverMovieResponse>("/discover/movie", params);
+
+  const data = await tmdbFetch<DiscoverMovieResponse>(
+    "/discover/movie",
+    params,
+  );
+  data.results = excludeMature(data.results);
+  if (query.hitsOnly) {
+    data.results = await keepHits(data.results);
+  }
+  return data;
 }
 
 /**
@@ -116,7 +161,8 @@ export async function surpriseMovie(seed: number): Promise<TmdbMovie | null> {
     page: String(page),
   });
 
-  if (data.results.length === 0) return null;
-  const index = Math.floor(fraction(seed * 1.3 + 7) * data.results.length);
-  return data.results[index] ?? data.results[0];
+  const candidates = excludeMature(data.results);
+  if (candidates.length === 0) return null;
+  const index = Math.floor(fraction(seed * 1.3 + 7) * candidates.length);
+  return candidates[index] ?? candidates[0];
 }

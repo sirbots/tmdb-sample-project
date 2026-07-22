@@ -47,6 +47,12 @@ export const MIN_VOTE_COUNT = 200;
 /** Movies rated at or above this get a double-sized card in the grid. */
 export const FEATURED_RATING_THRESHOLD = 8.5;
 
+/** "Only the hits" keeps movies grossing more than this (USD). */
+export const HITS_MIN_REVENUE = 80_000_000;
+
+/** TMDB caps discover pagination at 500 pages. */
+export const MAX_PAGE = 500;
+
 export type ViewMode = "grid" | "list";
 
 /** Normalized, validated query state derived from the URL. */
@@ -56,6 +62,10 @@ export interface MovieQuery {
   view: ViewMode;
   /** When true, show the user's localStorage favorites instead of TMDB results. */
   favorites: boolean;
+  /** When true, keep only high-grossing movies (revenue > HITS_MIN_REVENUE). */
+  hitsOnly: boolean;
+  /** 1-based discover page, clamped to [1, MAX_PAGE]. */
+  page: number;
 }
 
 const first = (value: string | string[] | undefined): string | undefined =>
@@ -84,5 +94,26 @@ export function parseMovieParams(
 
   const favorites = first(searchParams.favorites) === "1";
 
-  return { genreId: validGenreId, sort, view, favorites };
+  const hitsOnly = first(searchParams.hits) === "1";
+
+  const rawPage = first(searchParams.page);
+  const parsedPage = rawPage && /^\d+$/.test(rawPage) ? Number(rawPage) : 1;
+  const page = Math.min(Math.max(parsedPage, 1), MAX_PAGE);
+
+  return { genreId: validGenreId, sort, view, favorites, hitsOnly, page };
+}
+
+/**
+ * Serializes a MovieQuery back into URL params (omitting defaults), so
+ * server-rendered links like pagination can preserve the current state.
+ */
+export function movieQueryToParams(query: MovieQuery): URLSearchParams {
+  const params = new URLSearchParams();
+  if (query.genreId !== undefined) params.set("genre", String(query.genreId));
+  if (query.sort !== DEFAULT_SORT) params.set("sort", query.sort);
+  if (query.view !== "grid") params.set("view", query.view);
+  if (query.favorites) params.set("favorites", "1");
+  if (query.hitsOnly) params.set("hits", "1");
+  if (query.page > 1) params.set("page", String(query.page));
+  return params;
 }

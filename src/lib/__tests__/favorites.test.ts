@@ -19,6 +19,8 @@ const movie = (id: number, title: string): TmdbMovie => ({
   vote_count: 1000,
   genre_ids: [],
   popularity: 1,
+  adult: false,
+  softcore: false,
 });
 
 describe("favorites store", () => {

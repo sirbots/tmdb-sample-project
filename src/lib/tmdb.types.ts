@@ -17,6 +17,11 @@ export interface TmdbMovie {
   vote_count: number;
   genre_ids: number[];
   popularity: number;
+  adult: boolean;
+  /** Non-standard flag this environment's TMDB returns; treated like `adult`. */
+  softcore: boolean;
+  /** Not returned by /discover; attached by enrichment for the "hits" filter. */
+  revenue?: number;
 }
 
 /** GET /movie/{id} — the fields the detail page consumes. */
@@ -32,6 +37,11 @@ export interface MovieDetails {
   vote_average: number;
   vote_count: number;
   genres: Genre[];
+  adult: boolean;
+  softcore: boolean;
+  revenue: number;
+  original_language: string;
+  origin_country: string[];
 }
 
 export interface DiscoverMovieResponse {

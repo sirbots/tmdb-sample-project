@@ -66,6 +66,16 @@ describe("FilterSortBar", () => {
     expect(screen.getByLabelText("Sort by")).toBeDisabled();
   });
 
+  it("toggles the hits filter and resets to page 1", async () => {
+    currentParams = new URLSearchParams("page=3");
+    render(<FilterSortBar />);
+    await userEvent.click(
+      screen.getByRole("button", { name: /only the hits/i }),
+    );
+    // page is dropped, hits is set.
+    expect(replace).toHaveBeenCalledWith("?hits=1", { scroll: false });
+  });
+
   it("navigates to a random movie when Surprise me is clicked", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue({
       ok: true,

@@ -1,11 +1,17 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 
 import FavoriteButton from "@/components/FavoriteButton";
 import RatingBadge from "@/components/RatingBadge";
-import { movieSlug, parseMovieId, releaseYear } from "@/lib/format";
+import {
+  countryNames,
+  languageName,
+  movieSlug,
+  parseMovieId,
+  releaseYear,
+} from "@/lib/format";
 import { posterUrl } from "@/lib/image";
 import { getMovie, TmdbError } from "@/lib/tmdb";
 import type { MovieDetails, TmdbMovie } from "@/lib/tmdb.types";
@@ -35,11 +41,6 @@ export async function generateMetadata({
 }: PageProps): Promise<Metadata> {
   const { slug } = await params;
   const movie = await resolveMovie(slug);
-
-  // Dev logging - so I can see what the movie object looks like
-  if (process.env.NODE_ENV === "development") {
-    console.log("movie:", movie);
-  }
   return {
     title: `${movie.title} — Now Showing`,
     description: movie.overview || undefined,
@@ -51,9 +52,10 @@ export default async function MoviePage({ params }: PageProps) {
   const movie = await resolveMovie(slug);
 
   // Normalize the URL: a bare id or a stale title tail redirects to the
-  // canonical `{id}-{title}` slug (temporary, since titles can change).
+  // canonical `{id}-{title}` slug. Permanent (308) since the id is the stable
+  // key — better for SEO link equity.
   const canonical = movieSlug(movie.id, movie.title);
-  if (slug !== canonical) redirect(`/movie/${canonical}`);
+  if (slug !== canonical) permanentRedirect(`/movie/${canonical}`);
 
   const year = releaseYear(movie.release_date);
 
@@ -70,6 +72,8 @@ export default async function MoviePage({ params }: PageProps) {
     vote_count: movie.vote_count,
     genre_ids: movie.genres.map((genre) => genre.id),
     popularity: 0,
+    adult: movie.adult,
+    softcore: movie.softcore,
   };
 
   return (
@@ -126,6 +130,12 @@ export default async function MoviePage({ params }: PageProps) {
               <span>{year}</span>
               {movie.runtime > 0 && <span>{movie.runtime} min</span>}
               <span>{movie.vote_count.toLocaleString()} votes</span>
+              {movie.original_language && (
+                <span>{languageName(movie.original_language)}</span>
+              )}
+              {movie.origin_country.length > 0 && (
+                <span>{countryNames(movie.origin_country)}</span>
+              )}
             </div>
 
             {movie.genres.length > 0 && (

@@ -26,6 +26,7 @@ export default function FilterSortBar() {
 
   const view = searchParams.get("view") === "list" ? "list" : "grid";
   const showingFavorites = searchParams.get("favorites") === "1";
+  const showingHits = searchParams.get("hits") === "1";
 
   const updateParam = (key: string, value: string) => {
     const params = new URLSearchParams(searchParams);
@@ -34,6 +35,8 @@ export default function FilterSortBar() {
     } else {
       params.delete(key);
     }
+    // Any change to the result set returns to page 1 (view is layout-only).
+    if (key !== "view") params.delete("page");
     startTransition(() => {
       router.replace(`?${params.toString()}`, { scroll: false });
     });
@@ -107,6 +110,20 @@ export default function FilterSortBar() {
         >
           <span aria-hidden>🎲</span>
           {isSurprising ? "Finding…" : "Surprise me"}
+        </button>
+
+        <button
+          type="button"
+          aria-label="Only the hits"
+          aria-pressed={showingHits}
+          disabled={showingFavorites}
+          className={`${pillClasses} ${
+            showingHits ? "!bg-lime !border-lime" : ""
+          }`}
+          onClick={() => updateParam("hits", showingHits ? "" : "1")}
+        >
+          <span aria-hidden>💰</span>
+          Only the hits
         </button>
 
         <button

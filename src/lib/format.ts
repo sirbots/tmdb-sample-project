@@ -38,3 +38,22 @@ export function parseMovieId(slug: string): number | null {
   const match = slug.match(/^(\d+)(?:-|$)/);
   return match ? Number(match[1]) : null;
 }
+
+/** Maps an ISO 639-1 code to an English language name, e.g. "en" -> "English". */
+export function languageName(code: string): string {
+  try {
+    return new Intl.DisplayNames(["en"], { type: "language" }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
+
+/** Maps ISO 3166-1 codes to English country names, e.g. ["US"] -> "United States". */
+export function countryNames(codes: string[]): string {
+  try {
+    const names = new Intl.DisplayNames(["en"], { type: "region" });
+    return codes.map((code) => names.of(code) ?? code).join(", ");
+  } catch {
+    return codes.join(", ");
+  }
+}

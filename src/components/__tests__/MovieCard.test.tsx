@@ -15,6 +15,8 @@ const baseMovie: TmdbMovie = {
   vote_count: 40000,
   genre_ids: [878],
   popularity: 123,
+  adult: false,
+  softcore: false,
 };
 
 describe("MovieCard", () => {

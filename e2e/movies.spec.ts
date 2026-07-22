@@ -95,4 +95,40 @@ test.describe("movie discovery", () => {
     await expect(page).toHaveURL(/\/movie\/\d+/);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   });
+
+  test("pagination advances to the next page", async ({ page }) => {
+    await page.goto("/");
+    await expect(
+      page.getByRole("img", { name: /^Poster for/ }).first(),
+    ).toBeVisible();
+    await page.getByRole("link", { name: /Next/ }).click();
+    await expect(page).toHaveURL(/page=2/);
+    await expect(page.getByText(/Page 2 of/)).toBeVisible();
+  });
+
+  test("Only the hits filters the grid by revenue", async ({ page }) => {
+    await page.goto("/");
+    await expect(
+      page.getByRole("img", { name: /^Poster for/ }).first(),
+    ).toBeVisible();
+    await page.getByRole("button", { name: /only the hits/i }).click();
+    await expect(page).toHaveURL(/hits=1/);
+    // The page resolves to either box-office hits or the hits empty state.
+    await expect(
+      page
+        .getByRole("img", { name: /^Poster for/ })
+        .first()
+        .or(page.getByText(/box-office hits/i)),
+    ).toBeVisible();
+  });
+
+  test("a bare movie id permanently redirects to the canonical slug", async ({
+    page,
+  }) => {
+    const response = await page.goto("/movie/157336");
+    expect(response?.request().redirectedFrom()?.url()).toContain(
+      "/movie/157336",
+    );
+    await expect(page).toHaveURL(/\/movie\/157336-/);
+  });
 });

@@ -13,7 +13,7 @@ type PageProps = {
 export default async function Home({ searchParams }: PageProps) {
   const query = parseMovieParams(await searchParams);
   // Keying the boundary on the query re-shows the fallback for each new list.
-  const queryKey = `${query.genreId ?? "all"}-${query.sort}`;
+  const queryKey = `${query.genreId ?? "all"}-${query.sort}-${query.hitsOnly}-${query.page}`;
 
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-12 sm:py-16">

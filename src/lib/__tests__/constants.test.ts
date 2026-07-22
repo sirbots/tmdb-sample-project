@@ -9,6 +9,8 @@ describe("parseMovieParams", () => {
       sort: DEFAULT_SORT,
       view: "grid",
       favorites: false,
+      hitsOnly: false,
+      page: 1,
     });
   });
 
@@ -35,5 +37,17 @@ describe("parseMovieParams", () => {
 
   it("takes the first value when a param repeats", () => {
     expect(parseMovieParams({ genre: ["878", "27"] }).genreId).toBe(878);
+  });
+
+  it("only enables the hits filter for the exact value", () => {
+    expect(parseMovieParams({ hits: "1" }).hitsOnly).toBe(true);
+    expect(parseMovieParams({ hits: "yes" }).hitsOnly).toBe(false);
+  });
+
+  it("parses and clamps the page number", () => {
+    expect(parseMovieParams({ page: "5" }).page).toBe(5);
+    expect(parseMovieParams({ page: "0" }).page).toBe(1);
+    expect(parseMovieParams({ page: "9999" }).page).toBe(500);
+    expect(parseMovieParams({ page: "abc" }).page).toBe(1);
   });
 });

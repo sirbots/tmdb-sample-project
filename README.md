@@ -31,11 +31,11 @@ The first `npm run test:e2e` run needs browsers: `npx playwright install chromiu
 | Requirement | Where |
 | --- | --- |
 | Fetch from `/discover/movie` (first page) | `src/lib/tmdb.ts`, server-side |
-| One filter applied to the API request | always-on `vote_count.gte=200`, plus optional `with_genres` |
+| One filter applied to the API request | always-on `vote_count.gte=200` + adult/softcore exclusion, plus optional `with_genres` |
 | Sort by a chosen property | API `sort_by` (top rated / most popular / newest) |
 | Grid of cards: poster, title, +1 property | `MovieCard` — poster, title, release **year** + **rating** badge |
 | One interactive element | hover lift + poster zoom; whole card links to a detail page |
-| Extras | responsive grid, filter/sort UI, list-view toggle, rating-based sizing, CSS transitions, staggered entrance animations, favorites, "Surprise me" |
+| Extras | responsive grid, filter/sort UI, list-view toggle, rating-based sizing, CSS transitions, staggered entrance animations, favorites, "Surprise me", "Only the hits" revenue filter, pagination |
 
 ## Architecture
 
@@ -78,15 +78,29 @@ The design goal was to lean on the framework rather than around it.
   `TmdbError` from the shared libs. The click timestamp seeds a small
   deterministic PRNG and busts any cache.
 
+### Content filtering, "Only the hits", and pagination
+
+- **Mature content** — `discoverMovies` and `surpriseMovie` drop anything with
+  `adult !== false` or `softcore !== false` (`excludeMature` in
+  `src/lib/tmdb.ts`), on top of the `include_adult=false` request param.
+- **"Only the hits"** (`?hits=1`) keeps movies grossing over $80M. `revenue`
+  isn't on the discover response — only on the details endpoint — so this
+  enriches each result with a details fetch and filters. That's one request per
+  result, so it only runs when the toggle is on; a page can therefore show
+  fewer than a full grid.
+- **Pagination** (`?page=N`) is server-rendered prev/next links
+  (`PaginationControls`) that preserve the current filter/sort/view state.
+  Changing any filter returns to page 1.
+
 ### Detail-page slugs
 
 Movie detail URLs are SEO-friendly slugs: `/movie/{id}-{title}`, e.g.
 `/movie/157336-interstellar`. Only the leading id is load-bearing —
 `parseMovieId` (`src/lib/format.ts`) reads it and the title tail is cosmetic.
 The route (`src/app/movie/[slug]/page.tsx`) normalizes the URL: a bare id or a
-stale title tail is redirected to the canonical slug, and anything that doesn't
-start with an id is a 404. (The redirect is temporary rather than permanent
-because a movie's title — and therefore its canonical slug — can change.)
+stale title tail is **permanently redirected** (308) to the canonical slug for
+SEO link equity, and anything that doesn't start with an id is a 404. The
+detail page also surfaces the movie's original language and origin country.
 
 ### Errors and status codes
 

@@ -41,6 +41,8 @@ describe("tmdb data layer", () => {
       sort: "newest",
       view: "grid",
       favorites: false,
+      hitsOnly: false,
+      page: 1,
     });
 
     const url = new URL(fetchMock.mock.calls[0][0] as URL);
@@ -57,7 +59,13 @@ describe("tmdb data layer", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(okResponse({ results: [] }));
 
-    await discoverMovies({ sort: "rating", view: "grid", favorites: false });
+    await discoverMovies({
+      sort: "rating",
+      view: "grid",
+      favorites: false,
+      hitsOnly: false,
+      page: 1,
+    });
 
     const url = new URL(fetchMock.mock.calls[0][0] as URL);
     expect(url.searchParams.has("with_genres")).toBe(false);
@@ -70,7 +78,13 @@ describe("tmdb data layer", () => {
       .mockImplementation(() => {});
 
     await expect(
-      discoverMovies({ sort: "rating", view: "grid", favorites: false }),
+      discoverMovies({
+      sort: "rating",
+      view: "grid",
+      favorites: false,
+      hitsOnly: false,
+      page: 1,
+    }),
     ).rejects.toMatchObject({ status: 401 });
     expect(consoleError).toHaveBeenCalledOnce();
   });
@@ -89,16 +103,22 @@ describe("tmdb data layer", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
 
     await expect(
-      discoverMovies({ sort: "rating", view: "grid", favorites: false }),
+      discoverMovies({
+      sort: "rating",
+      view: "grid",
+      favorites: false,
+      hitsOnly: false,
+      page: 1,
+    }),
     ).rejects.toMatchObject({ status: 500 });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("surpriseMovie requests only movies rated >= 7 and returns one", async () => {
     const results = [
-      { id: 1, title: "One", vote_average: 7.2 },
-      { id: 2, title: "Two", vote_average: 8.1 },
-      { id: 3, title: "Three", vote_average: 9.0 },
+      { id: 1, title: "One", vote_average: 7.2, adult: false, softcore: false },
+      { id: 2, title: "Two", vote_average: 8.1, adult: false, softcore: false },
+      { id: 3, title: "Three", vote_average: 9, adult: false, softcore: false },
     ];
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
@@ -111,11 +131,95 @@ describe("tmdb data layer", () => {
     expect(results).toContainEqual(movie);
   });
 
+  it("surpriseMovie skips softcore/adult candidates", async () => {
+    const results = [
+      { id: 1, title: "Clean", vote_average: 8, adult: false, softcore: false },
+      { id: 2, title: "Nope", vote_average: 9, adult: false, softcore: true },
+    ];
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(okResponse({ results }));
+
+    // Every seed must resolve to the one non-softcore candidate.
+    for (const seed of [1, 2, 3, 100, 12345]) {
+      const movie = await surpriseMovie(seed);
+      expect(movie?.id).toBe(1);
+    }
+  });
+
+  it("discoverMovies drops adult and softcore results", async () => {
+    const results = [
+      { id: 1, title: "Clean", adult: false, softcore: false },
+      { id: 2, title: "Adult", adult: true, softcore: false },
+      { id: 3, title: "Softcore", adult: false, softcore: true },
+    ];
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(okResponse({ results }));
+
+    const data = await discoverMovies({
+      sort: "rating",
+      view: "grid",
+      favorites: false,
+      hitsOnly: false,
+      page: 3,
+    });
+
+    expect(data.results.map((m) => m.id)).toEqual([1]);
+  });
+
+  it("discoverMovies passes the requested page", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(okResponse({ results: [] }));
+
+    await discoverMovies({
+      sort: "rating",
+      view: "grid",
+      favorites: false,
+      hitsOnly: false,
+      page: 4,
+    });
+
+    const url = new URL(fetchMock.mock.calls[0][0] as URL);
+    expect(url.searchParams.get("page")).toBe("4");
+  });
+
+  it("hitsOnly enriches with revenue and keeps only box-office hits", async () => {
+    const discover = okResponse({
+      results: [
+        { id: 10, title: "Blockbuster", adult: false, softcore: false },
+        { id: 11, title: "Flop", adult: false, softcore: false },
+      ],
+    });
+    const details: Record<number, unknown> = {
+      10: { id: 10, revenue: 500_000_000 },
+      11: { id: 11, revenue: 1_000_000 },
+    };
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = new URL(input as URL);
+      if (url.pathname.startsWith("/3/movie/")) {
+        const id = Number(url.pathname.split("/").pop());
+        return Promise.resolve(okResponse(details[id]));
+      }
+      return Promise.resolve(discover);
+    });
+
+    const data = await discoverMovies({
+      sort: "rating",
+      view: "grid",
+      favorites: false,
+      hitsOnly: true,
+      page: 1,
+    });
+
+    expect(data.results.map((m) => m.id)).toEqual([10]);
+    expect(data.results[0].revenue).toBe(500_000_000);
+  });
+
   it("surpriseMovie is deterministic for a given seed", async () => {
     const results = Array.from({ length: 20 }, (_, i) => ({
       id: i,
       title: `Movie ${i}`,
       vote_average: 7 + i / 20,
+      adult: false,
+      softcore: false,
     }));
     vi.spyOn(globalThis, "fetch").mockResolvedValue(okResponse({ results }));
 

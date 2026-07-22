@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { movieSlug, parseMovieId, releaseYear, slugify } from "../format";
+import {
+  countryNames,
+  languageName,
+  movieSlug,
+  parseMovieId,
+  releaseYear,
+  slugify,
+} from "../format";
 
 describe("releaseYear", () => {
   it("extracts the year from an ISO date", () => {
@@ -41,6 +48,26 @@ describe("movieSlug", () => {
 
   it("falls back to the bare id when the title has no slug", () => {
     expect(movieSlug(496243, "寄生虫")).toBe("496243");
+  });
+});
+
+describe("languageName", () => {
+  it("maps an ISO code to a language name", () => {
+    expect(languageName("en")).toBe("English");
+  });
+
+  it("falls back to the code for unknown values", () => {
+    expect(languageName("zz")).toBe("zz");
+  });
+});
+
+describe("countryNames", () => {
+  it("maps ISO codes to country names", () => {
+    expect(countryNames(["US"])).toBe("United States");
+  });
+
+  it("joins multiple countries", () => {
+    expect(countryNames(["US", "GB"])).toBe("United States, United Kingdom");
   });
 });
 
