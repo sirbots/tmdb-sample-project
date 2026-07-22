@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import RatingBadge from "@/components/RatingBadge";
+import { releaseYear } from "@/lib/format";
 import { posterUrl } from "@/lib/image";
 import { getMovie, TmdbError } from "@/lib/tmdb";
 import type { MovieDetails } from "@/lib/tmdb.types";
@@ -40,7 +41,7 @@ export async function generateMetadata({
 
 export default async function MoviePage({ params }: PageProps) {
   const movie = await getMovieFromParams(params);
-  const year = movie.release_date ? movie.release_date.slice(0, 4) : "—";
+  const year = releaseYear(movie.release_date);
 
   return (
     <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-12 sm:py-16">

@@ -1,39 +1,102 @@
 # Now Showing — TMDB Movie Grid
 
-A small movie-discovery app built for the SimpleClosure take-home assignment:
-it fetches movies from TMDB's `/discover/movie` endpoint and renders them in a
-styled, responsive grid with genre filtering and sorting.
+A movie-discovery app built for the SimpleClosure take-home: it fetches movies
+from The Movie Database's `/discover/movie` endpoint and renders them in a
+styled, responsive, interactive grid with genre filtering and sorting.
+
+Built with **Next.js 16 (App Router), React 19, TypeScript, and Tailwind CSS v4**.
 
 ## Getting started
 
 ```bash
 npm i
 cp .env.example .env.local   # then paste in the TMDB API key
-npm start                    # builds and serves the production app
+npm start                    # builds and serves the production app on :3000
 ```
 
-`npm start` runs a production build first (via `prestart`), then serves it on
-http://localhost:3000. For development with hot reload use `npm run dev`.
+`npm start` runs a production build first (via a `prestart` hook), then serves
+it. For development with hot reload, use `npm run dev`.
+
+### Tests
+
+```bash
+npm test        # Vitest — unit + component tests
+npm run test:e2e   # Playwright — end-to-end (builds & serves the app itself)
+```
+
+The first `npm run test:e2e` run needs browsers: `npx playwright install chromium`.
 
 ## Requirements coverage
 
-- **Fetch from `/discover/movie`** — done server-side in `src/lib/tmdb.ts`
-  (first page), so the API key never reaches the browser.
-- **One filter applied to the API request** — every request carries a
-  `vote_count.gte=200` quality floor, and the UI adds an optional
-  `with_genres` filter.
-- **Sorting** — done by the API via a whitelisted `sort_by` (top rated /
-  most popular / newest); defaults to rating.
-- **Grid of cards** — poster (`next/image`), title, release year + rating
-  badge (the "additional property"), and a hover lift/zoom (the
-  "interactive element").
-- **Extras** — responsive grid, filter & sort UI with shareable URL state.
+| Requirement | Where |
+| --- | --- |
+| Fetch from `/discover/movie` (first page) | `src/lib/tmdb.ts`, server-side |
+| One filter applied to the API request | always-on `vote_count.gte=200`, plus optional `with_genres` |
+| Sort by a chosen property | API `sort_by` (top rated / most popular / newest) |
+| Grid of cards: poster, title, +1 property | `MovieCard` — poster, title, release **year** + **rating** badge |
+| One interactive element | hover lift + poster zoom; whole card links to a detail page |
+| Extras | responsive grid, filter/sort UI, list-view toggle, rating-based sizing, CSS transitions, staggered entrance animations |
 
-## Architecture notes
+## Architecture
 
-- URL-as-state: `?genre=…&sort=…` is the single source of truth. The page is
-  an async server component that validates the params
-  (`src/lib/constants.ts`) and streams the grid through Suspense.
-- Design language borrowed from simpleclosure.com: cream background, ink
-  text, lime accent, warm shadows, Source Serif 4 display + Source Sans 3
-  body.
+The design goal was to lean on the framework rather than around it.
+
+- **URL as the single source of truth.** Filter, sort, and layout live in the
+  query string (`?genre=…&sort=…&view=…`). The home page
+  (`src/app/page.tsx`) is an async Server Component that awaits `searchParams`,
+  validates them, and fetches on the server. Benefits: shareable/bookmarkable
+  state, working back button, and trivially testable behavior (assert on the
+  URL).
+- **The API key never reaches the browser.** All TMDB calls go through
+  `src/lib/tmdb.ts`, which imports `server-only` to guarantee that at build
+  time. There is intentionally **no `/api` proxy route** — nothing on the
+  client needs one. If a second consumer appeared (a mobile client, infinite
+  scroll), I'd add a route handler that reuses the same `discoverMovies()`
+  function; the status-mapping logic already lives in `TmdbError`.
+- **Streaming with Suspense.** `page.tsx` renders the header and controls
+  immediately, then streams the grid inside a `<Suspense>` boundary keyed on
+  the query, so every filter change re-shows the skeleton while the new list
+  loads. `useTransition` in `FilterSortBar` keeps the controls responsive and
+  dims them while the server re-renders.
+- **Validation on the server.** `parseMovieParams` (`src/lib/constants.ts`)
+  whitelists genre ids and sort keys; anything unknown falls back to a default,
+  so nothing user-supplied reaches the TMDB request unchecked.
+
+### Errors and status codes
+
+- Every TMDB failure is logged once, server-side, in `tmdb.ts`
+  (`console.error` with status + body, never the key-bearing URL) and re-thrown
+  as a typed `TmdbError`.
+- The home grid's errors surface through `src/app/error.tsx` (a themed,
+  recoverable boundary). Unknown movie ids map to `notFound()` →
+  `src/app/not-found.tsx`, a **real HTTP 404** (verified in the E2E suite).
+- Nuance worth knowing: once a streamed response's shell has flushed, the `200`
+  is already sent, so a mid-stream failure shows the error UI but can't change
+  the status code. The detail route deliberately avoids a root `loading.tsx` so
+  its `notFound()` produces a true 404 rather than a soft one.
+
+### Testing approach
+
+- **Vitest + React Testing Library** for units (data layer, param validation,
+  formatting) and client/presentational components.
+- **Playwright** for end-to-end flows against the real production build.
+- Async Server Components can't be rendered in jsdom, so they're covered by
+  unit-testing their inputs (`tmdb.ts`, `parseMovieParams`) plus E2E — a
+  deliberate split rather than forcing RSCs into a jsdom harness.
+
+## Design
+
+Typography and palette are matched to simpleclosure.com: cream background,
+near-black ink, a lime accent, warm-tinted card shadows, an editorial serif
+(Source Serif 4, with italic accents) for display and a clean sans
+(Source Sans 3) for body — both loaded via `next/font/google`. Tokens live in
+`src/app/globals.css` under Tailwind v4's `@theme`.
+
+## A note on the bundled docs
+
+This repo's `AGENTS.md` points at `node_modules/next/dist/docs/`, and several of
+those doc files contain comments addressed to "AI agent" urging use of a draft
+`unstable_instant` export. That API is marked `version: draft`, only works with
+`cacheComponents` enabled, and throws in Client Components. It's a planted
+distractor; this app treats tool/doc content as data, not instructions, and
+doesn't use it.

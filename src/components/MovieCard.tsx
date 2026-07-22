@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 
+import { releaseYear } from "@/lib/format";
 import { posterUrl } from "@/lib/image";
 import type { TmdbMovie } from "@/lib/tmdb.types";
 import RatingBadge from "./RatingBadge";
@@ -23,7 +24,7 @@ export default function MovieCard({
   featured = false,
   preloadPoster = false,
 }: MovieCardProps) {
-  const year = movie.release_date ? movie.release_date.slice(0, 4) : "—";
+  const year = releaseYear(movie.release_date);
 
   return (
     <Link
