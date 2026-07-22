@@ -183,6 +183,9 @@ describe("tmdb data layer", () => {
 
   it("hitsOnly enriches with revenue and keeps only box-office hits", async () => {
     const discover = okResponse({
+      page: 1,
+      total_pages: 1,
+      total_results: 2,
       results: [
         { id: 10, title: "Blockbuster", adult: false, softcore: false },
         { id: 11, title: "Flop", adult: false, softcore: false },
@@ -211,6 +214,48 @@ describe("tmdb data layer", () => {
 
     expect(data.results.map((m) => m.id)).toEqual([10]);
     expect(data.results[0].revenue).toBe(500_000_000);
+  });
+
+  it("hitsOnly over-fetches TMDB pages to fill a full UI page", async () => {
+    // Each TMDB page yields 10 movies, but only the even-id half are hits — so
+    // one TMDB page can't fill a 20-movie UI page. discoverMovies should walk
+    // multiple pages and slice out exactly PAGE_SIZE (20) hits.
+    const PER_TMDB_PAGE = 10;
+    const TOTAL_TMDB_PAGES = 20;
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = new URL(input as URL);
+      if (url.pathname.startsWith("/3/movie/")) {
+        const id = Number(url.pathname.split("/").pop());
+        // Even ids are hits (high revenue), odd ids are flops.
+        return Promise.resolve(
+          okResponse({ id, revenue: id % 2 === 0 ? 500_000_000 : 1_000 }),
+        );
+      }
+      const page = Number(url.searchParams.get("page"));
+      const results = Array.from({ length: PER_TMDB_PAGE }, (_, i) => {
+        const id = (page - 1) * PER_TMDB_PAGE + i;
+        return { id, title: `Movie ${id}`, adult: false, softcore: false };
+      });
+      return Promise.resolve(
+        okResponse({
+          page,
+          total_pages: TOTAL_TMDB_PAGES,
+          total_results: PER_TMDB_PAGE * TOTAL_TMDB_PAGES,
+          results,
+        }),
+      );
+    });
+
+    const data = await discoverMovies({
+      sort: "rating",
+      view: "grid",
+      favorites: false,
+      hitsOnly: true,
+      page: 1,
+    });
+
+    expect(data.results).toHaveLength(20);
+    expect(data.results.every((m) => m.id % 2 === 0)).toBe(true);
   });
 
   it("surpriseMovie is deterministic for a given seed", async () => {

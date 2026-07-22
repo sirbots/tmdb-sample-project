@@ -39,6 +39,14 @@ describe("MovieCard", () => {
     );
   });
 
+  it("carries the home query into the detail link as a back param", () => {
+    render(<MovieCard movie={baseMovie} backParams="genre=878" />);
+    expect(screen.getByRole("link")).toHaveAttribute(
+      "href",
+      "/movie/42-interstellar?back=genre%3D878",
+    );
+  });
+
   it("falls back to a dash when the release date is missing", () => {
     render(<MovieCard movie={{ ...baseMovie, release_date: "" }} />);
     expect(screen.getByText("—")).toBeInTheDocument();

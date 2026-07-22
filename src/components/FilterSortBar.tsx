@@ -3,7 +3,12 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, useTransition } from "react";
 
-import { GENRES, SORT_OPTIONS, DEFAULT_SORT } from "@/lib/constants";
+import { GENRES, SORT_OPTIONS, type SortKey } from "@/lib/constants";
+import {
+  movieQueryToParams,
+  parseMovieParams,
+  type MovieQuery,
+} from "@/lib/query";
 
 const selectClasses =
   "appearance-none rounded-full border border-ink/10 bg-paper px-4 py-2 pr-9 text-sm text-ink shadow-card transition-colors cursor-pointer hover:border-ink/30 focus:outline-none focus:ring-2 focus:ring-lime disabled:cursor-not-allowed disabled:opacity-50";
@@ -24,21 +29,21 @@ export default function FilterSortBar() {
   const [isSurprising, setIsSurprising] = useState(false);
   const [surpriseFailed, setSurpriseFailed] = useState(false);
 
-  const view = searchParams.get("view") === "list" ? "list" : "grid";
-  const showingFavorites = searchParams.get("favorites") === "1";
-  const showingHits = searchParams.get("hits") === "1";
+  // Derive the current state through the same validator the server uses, so the
+  // controls and the fetched results can never disagree on what's selected.
+  const query = parseMovieParams(Object.fromEntries(searchParams));
 
-  const updateParam = (key: string, value: string) => {
-    const params = new URLSearchParams(searchParams);
-    if (value) {
-      params.set(key, value);
-    } else {
-      params.delete(key);
-    }
-    // Any change to the result set returns to page 1 (view is layout-only).
-    if (key !== "view") params.delete("page");
+  const navigate = (changes: Partial<MovieQuery>) => {
+    // Any change to the result set returns to page 1; a view (layout) change
+    // keeps the current page.
+    const viewOnly = Object.keys(changes).every((key) => key === "view");
+    const next: MovieQuery = {
+      ...query,
+      ...changes,
+      page: viewOnly ? query.page : 1,
+    };
     startTransition(() => {
-      router.replace(`?${params.toString()}`, { scroll: false });
+      router.replace(`?${movieQueryToParams(next)}`, { scroll: false });
     });
   };
 
@@ -71,9 +76,13 @@ export default function FilterSortBar() {
           <select
             aria-label="Filter by genre"
             className={selectClasses}
-            value={searchParams.get("genre") ?? ""}
-            disabled={showingFavorites}
-            onChange={(e) => updateParam("genre", e.target.value)}
+            value={query.genreId ?? ""}
+            disabled={query.favorites}
+            onChange={(e) =>
+              navigate({
+                genreId: e.target.value ? Number(e.target.value) : undefined,
+              })
+            }
           >
             <option value="">All genres</option>
             {GENRES.map((genre) => (
@@ -89,9 +98,9 @@ export default function FilterSortBar() {
           <select
             aria-label="Sort by"
             className={selectClasses}
-            value={searchParams.get("sort") ?? DEFAULT_SORT}
-            disabled={showingFavorites}
-            onChange={(e) => updateParam("sort", e.target.value)}
+            value={query.sort}
+            disabled={query.favorites}
+            onChange={(e) => navigate({ sort: e.target.value as SortKey })}
           >
             {Object.entries(SORT_OPTIONS).map(([key, option]) => (
               <option key={key} value={key}>
@@ -115,12 +124,12 @@ export default function FilterSortBar() {
         <button
           type="button"
           aria-label="Only the hits"
-          aria-pressed={showingHits}
-          disabled={showingFavorites}
+          aria-pressed={query.hitsOnly}
+          disabled={query.favorites}
           className={`${pillClasses} ${
-            showingHits ? "!bg-lime !border-lime" : ""
+            query.hitsOnly ? "!bg-lime !border-lime" : ""
           }`}
-          onClick={() => updateParam("hits", showingHits ? "" : "1")}
+          onClick={() => navigate({ hitsOnly: !query.hitsOnly })}
         >
           <span aria-hidden>💰</span>
           Only the hits
@@ -129,14 +138,14 @@ export default function FilterSortBar() {
         <button
           type="button"
           aria-label="Show favorites"
-          aria-pressed={showingFavorites}
+          aria-pressed={query.favorites}
           className={`ml-auto ${pillClasses} ${
-            showingFavorites ? "!bg-lime !border-lime" : ""
+            query.favorites ? "!bg-lime !border-lime" : ""
           }`}
-          onClick={() => updateParam("favorites", showingFavorites ? "" : "1")}
+          onClick={() => navigate({ favorites: !query.favorites })}
         >
           <span aria-hidden>★</span>
-          {showingFavorites ? "Showing favorites" : "Show favorites"}
+          {query.favorites ? "Showing favorites" : "Show favorites"}
         </button>
 
         <div
@@ -146,15 +155,15 @@ export default function FilterSortBar() {
         >
           <ViewButton
             label="Grid view"
-            active={view === "grid"}
-            onClick={() => updateParam("view", "")}
+            active={query.view === "grid"}
+            onClick={() => navigate({ view: "grid" })}
           >
             ▦
           </ViewButton>
           <ViewButton
             label="List view"
-            active={view === "list"}
-            onClick={() => updateParam("view", "list")}
+            active={query.view === "list"}
+            onClick={() => navigate({ view: "list" })}
           >
             ☰
           </ViewButton>

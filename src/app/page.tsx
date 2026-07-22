@@ -4,7 +4,7 @@ import FavoritesSection from "@/components/FavoritesSection";
 import FilterSortBar from "@/components/FilterSortBar";
 import MovieGridSection from "@/components/MovieGridSection";
 import SkeletonGrid from "@/components/SkeletonGrid";
-import { parseMovieParams } from "@/lib/constants";
+import { movieResultKey, parseMovieParams } from "@/lib/query";
 
 type PageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -13,7 +13,7 @@ type PageProps = {
 export default async function Home({ searchParams }: PageProps) {
   const query = parseMovieParams(await searchParams);
   // Keying the boundary on the query re-shows the fallback for each new list.
-  const queryKey = `${query.genreId ?? "all"}-${query.sort}-${query.hitsOnly}-${query.page}`;
+  const queryKey = movieResultKey(query);
 
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-12 sm:py-16">

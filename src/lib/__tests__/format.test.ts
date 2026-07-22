@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   countryNames,
   languageName,
+  movieDetailHref,
   movieSlug,
   parseMovieId,
   releaseYear,
@@ -48,6 +49,24 @@ describe("movieSlug", () => {
 
   it("falls back to the bare id when the title has no slug", () => {
     expect(movieSlug(496243, "寄生虫")).toBe("496243");
+  });
+});
+
+describe("movieDetailHref", () => {
+  const movie = { id: 157336, title: "Interstellar" };
+
+  it("builds a plain detail path when no back state is given", () => {
+    expect(movieDetailHref(movie)).toBe("/movie/157336-interstellar");
+  });
+
+  it("appends the serialized home query as an encoded back param", () => {
+    expect(movieDetailHref(movie, "genre=878&sort=newest")).toBe(
+      "/movie/157336-interstellar?back=genre%3D878%26sort%3Dnewest",
+    );
+  });
+
+  it("omits the back param for an empty query string", () => {
+    expect(movieDetailHref(movie, "")).toBe("/movie/157336-interstellar");
   });
 });
 

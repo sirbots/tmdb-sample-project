@@ -1,19 +1,27 @@
 import Image from "next/image";
 import Link from "next/link";
 
-import { movieSlug, releaseYear } from "@/lib/format";
+import { movieDetailHref, releaseYear } from "@/lib/format";
 import { posterUrl } from "@/lib/image";
 import type { TmdbMovie } from "@/lib/tmdb.types";
 import FavoriteButton from "./FavoriteButton";
 import RatingBadge from "./RatingBadge";
+import { STRETCHED_LINK } from "./styles";
 
 /**
  * Horizontal row for the list layout: small poster, title, overview, and a
  * favorite star. Uses the same stretched-link pattern as MovieCard so the
  * whole row navigates while the star stays independently clickable.
  */
-export default function MovieListRow({ movie }: { movie: TmdbMovie }) {
+export default function MovieListRow({
+  movie,
+  backParams,
+}: {
+  movie: TmdbMovie;
+  backParams?: string;
+}) {
   const year = releaseYear(movie.release_date);
+  const href = movieDetailHref(movie, backParams);
 
   return (
     <article className="group relative flex gap-5 overflow-hidden rounded-2xl bg-paper p-4 shadow-card transition-all duration-300 hover:-translate-y-0.5 hover:shadow-card-hover">
@@ -51,9 +59,9 @@ export default function MovieListRow({ movie }: { movie: TmdbMovie }) {
       />
 
       <Link
-        href={`/movie/${movieSlug(movie.id, movie.title)}`}
+        href={href}
         aria-label={`View details for ${movie.title}`}
-        className="absolute inset-0 z-10 rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-lime"
+        className={STRETCHED_LINK}
       />
     </article>
   );

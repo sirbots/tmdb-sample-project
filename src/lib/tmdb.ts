@@ -2,10 +2,12 @@ import "server-only";
 
 import {
   HITS_MIN_REVENUE,
+  MAX_PAGE,
   MIN_VOTE_COUNT,
+  PAGE_SIZE,
   SORT_OPTIONS,
-  type MovieQuery,
 } from "./constants";
+import type { MovieQuery } from "./query";
 import type {
   DiscoverMovieResponse,
   MovieDetails,
@@ -103,34 +105,102 @@ async function keepHits(movies: TmdbMovie[]): Promise<TmdbMovie[]> {
   return withRevenue.filter((m) => (m.revenue ?? 0) > HITS_MIN_REVENUE);
 }
 
-/**
- * GET /discover/movie with the app's filters applied: an always-on vote-count
- * quality floor, adult/softcore excluded, optional genre, the whitelisted sort,
- * and the requested page. When `hitsOnly` is set, results are enriched with
- * revenue and filtered to box-office hits.
- */
-export async function discoverMovies(
-  query: MovieQuery,
-): Promise<DiscoverMovieResponse> {
+/** One page of UI results plus the number of pages available. */
+export type MoviePage = { results: TmdbMovie[]; totalPages: number };
+
+/** The shared discover query params — everything except the page number. */
+function buildDiscoverParams(query: MovieQuery): Record<string, string> {
   const params: Record<string, string> = {
     include_adult: "false",
     "vote_count.gte": String(MIN_VOTE_COUNT),
     sort_by: SORT_OPTIONS[query.sort].sortBy,
-    page: String(query.page),
   };
   if (query.genreId !== undefined) {
     params.with_genres = String(query.genreId);
   }
+  return params;
+}
 
-  const data = await tmdbFetch<DiscoverMovieResponse>(
-    "/discover/movie",
-    params,
-  );
-  data.results = excludeMature(data.results);
-  if (query.hitsOnly) {
-    data.results = await keepHits(data.results);
+function fetchDiscoverPage(
+  params: Record<string, string>,
+  page: number,
+): Promise<DiscoverMovieResponse> {
+  return tmdbFetch<DiscoverMovieResponse>("/discover/movie", {
+    ...params,
+    page: String(page),
+  });
+}
+
+/**
+ * GET /discover/movie with the app's filters applied: an always-on vote-count
+ * quality floor, adult/softcore excluded, optional genre, the whitelisted sort,
+ * and the requested page.
+ *
+ * Without the hits filter, one TMDB page maps 1:1 to one UI page — a single
+ * request. The hits filter is different: revenue isn't a discover parameter, so
+ * it can only be checked per-movie after fetching, which drops most of each
+ * page and would leave every page with a different, shrinking count. In that
+ * mode we over-fetch and re-slice so each page stays full (see collectHitsPage).
+ */
+export async function discoverMovies(query: MovieQuery): Promise<MoviePage> {
+  const params = buildDiscoverParams(query);
+
+  if (!query.hitsOnly) {
+    const data = await fetchDiscoverPage(params, query.page);
+    return {
+      results: excludeMature(data.results),
+      totalPages: Math.min(data.total_pages ?? 1, MAX_PAGE),
+    };
   }
-  return data;
+
+  return collectHitsPage(params, query.page);
+}
+
+/**
+ * Fills a fixed-size UI page from a post-fetch filter. Walks TMDB pages from the
+ * top, keeping only hits, until it has collected enough to cover the requested
+ * window, then slices out that window — so every page shows PAGE_SIZE movies
+ * (except the last, which may be short: unavoidable when filtering after
+ * pagination). The page count is estimated from the keep-ratio observed while
+ * scanning, so it's approximate and the trailing page can come up empty (the
+ * grid's empty state covers that). Re-scanning from the top on each page load
+ * is cheap: every TMDB list and detail response is served from Next's data cache.
+ */
+async function collectHitsPage(
+  params: Record<string, string>,
+  uiPage: number,
+): Promise<MoviePage> {
+  const windowEnd = uiPage * PAGE_SIZE;
+  const collected: TmdbMovie[] = [];
+  let scannedRaw = 0;
+  let totalResults = 0;
+  let tmdbPage = 1;
+  let tmdbTotalPages = 1;
+
+  while (
+    collected.length < windowEnd &&
+    tmdbPage <= tmdbTotalPages &&
+    tmdbPage <= MAX_PAGE
+  ) {
+    const data = await fetchDiscoverPage(params, tmdbPage);
+    totalResults = data.total_results ?? totalResults;
+    tmdbTotalPages = data.total_pages ?? tmdbPage;
+    scannedRaw += data.results.length;
+    collected.push(...(await keepHits(excludeMature(data.results))));
+    tmdbPage += 1;
+  }
+
+  const results = collected.slice((uiPage - 1) * PAGE_SIZE, windowEnd);
+
+  // Extrapolate the total from the fraction of scanned movies that were hits.
+  const keepRatio = scannedRaw > 0 ? collected.length / scannedRaw : 0;
+  const estimatedHits = Math.round(totalResults * keepRatio);
+  const totalPages = Math.min(
+    Math.max(Math.ceil(estimatedHits / PAGE_SIZE), 1),
+    MAX_PAGE,
+  );
+
+  return { results, totalPages };
 }
 
 /**

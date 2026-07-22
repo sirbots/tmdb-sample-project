@@ -30,6 +30,19 @@ export function movieSlug(id: number, title: string): string {
 }
 
 /**
+ * Builds the detail-page URL for a movie, optionally carrying a serialized home
+ * query as `?back=…` so the detail page's "back" link can restore the exact
+ * filtered grid the user came from.
+ */
+export function movieDetailHref(
+  movie: { id: number; title: string },
+  backParams?: string,
+): string {
+  const path = `/movie/${movieSlug(movie.id, movie.title)}`;
+  return backParams ? `${path}?back=${encodeURIComponent(backParams)}` : path;
+}
+
+/**
  * Reads the leading movie id out of a detail slug. Returns null when the slug
  * doesn't start with a run of digits followed by a hyphen or the end, so
  * malformed URLs like `/movie/abc` map to a 404.

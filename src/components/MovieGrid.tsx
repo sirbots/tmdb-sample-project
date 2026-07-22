@@ -1,4 +1,4 @@
-import { FEATURED_RATING_THRESHOLD, type ViewMode } from "@/lib/constants";
+import { type ViewMode } from "@/lib/query";
 import type { TmdbMovie } from "@/lib/tmdb.types";
 import MovieCard from "./MovieCard";
 import MovieListRow from "./MovieListRow";
@@ -12,14 +12,20 @@ const MAX_STAGGER_MS = 480;
 type MovieGridProps = {
   movies: TmdbMovie[];
   view?: ViewMode;
+  /** Serialized home query, forwarded to each card's "back" link. */
+  backParams?: string;
 };
 
 /**
- * Responsive movie layout. Grid view: 2–4 columns, with highly rated movies
- * spanning a 2×2 area (grid-flow-dense backfills the gaps). List view:
- * stacked rows with poster + overview. Cards fade up with a slight stagger.
+ * Responsive movie layout. Grid view: a uniform 2/3/4-column grid of
+ * equal-sized cards. List view: stacked rows with poster + overview. Cards
+ * fade up with a slight stagger.
  */
-export default function MovieGrid({ movies, view = "grid" }: MovieGridProps) {
+export default function MovieGrid({
+  movies,
+  view = "grid",
+  backParams,
+}: MovieGridProps) {
   const stagger = (index: number) => ({
     animationDelay: `${Math.min(index * 40, MAX_STAGGER_MS)}ms`,
   });
@@ -29,7 +35,7 @@ export default function MovieGrid({ movies, view = "grid" }: MovieGridProps) {
       <ul className="flex flex-col gap-4">
         {movies.map((movie, index) => (
           <li key={movie.id} className="animate-fade-up" style={stagger(index)}>
-            <MovieListRow movie={movie} />
+            <MovieListRow movie={movie} backParams={backParams} />
           </li>
         ))}
       </ul>
@@ -37,25 +43,16 @@ export default function MovieGrid({ movies, view = "grid" }: MovieGridProps) {
   }
 
   return (
-    <ul className="grid grid-flow-dense grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4">
-      {movies.map((movie, index) => {
-        const featured = movie.vote_average >= FEATURED_RATING_THRESHOLD;
-        return (
-          <li
-            key={movie.id}
-            className={`animate-fade-up ${
-              featured ? "col-span-2 row-span-2" : ""
-            }`}
-            style={stagger(index)}
-          >
-            <MovieCard
-              movie={movie}
-              featured={featured}
-              preloadPoster={index < PRELOAD_COUNT}
-            />
-          </li>
-        );
-      })}
+    <ul className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4">
+      {movies.map((movie, index) => (
+        <li key={movie.id} className="animate-fade-up" style={stagger(index)}>
+          <MovieCard
+            movie={movie}
+            preloadPoster={index < PRELOAD_COUNT}
+            backParams={backParams}
+          />
+        </li>
+      ))}
     </ul>
   );
 }

@@ -1,5 +1,6 @@
-import { MAX_PAGE, type MovieQuery } from "@/lib/constants";
+import { movieQueryToParams, type MovieQuery } from "@/lib/query";
 import { discoverMovies } from "@/lib/tmdb";
+import EmptyState from "./EmptyState";
 import MovieGrid from "./MovieGrid";
 import PaginationControls from "./PaginationControls";
 
@@ -13,19 +14,23 @@ export default async function MovieGridSection({
 }: {
   query: MovieQuery;
 }) {
-  const data = await discoverMovies(query);
-  const totalPages = Math.min(data.total_pages, MAX_PAGE);
+  const { results, totalPages } = await discoverMovies(query);
+  const backParams = movieQueryToParams(query).toString();
 
   return (
     <>
-      {data.results.length === 0 ? (
-        <p className="rounded-2xl bg-paper p-10 text-center text-warm shadow-card">
+      {results.length === 0 ? (
+        <EmptyState>
           {query.hitsOnly
             ? "No box-office hits on this page. Try another page or turn off “Only the hits.”"
             : "No movies matched this filter. Try another genre."}
-        </p>
+        </EmptyState>
       ) : (
-        <MovieGrid movies={data.results} view={query.view} />
+        <MovieGrid
+          movies={results}
+          view={query.view}
+          backParams={backParams}
+        />
       )}
       <PaginationControls query={query} totalPages={totalPages} />
     </>

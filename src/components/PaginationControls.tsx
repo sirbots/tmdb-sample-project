@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { movieQueryToParams, type MovieQuery } from "@/lib/constants";
+import { movieQueryToParams, type MovieQuery } from "@/lib/query";
 
 /**
  * Previous / next pagination rendered server-side as plain links, so it works

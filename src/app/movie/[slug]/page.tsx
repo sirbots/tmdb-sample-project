@@ -13,23 +13,31 @@ import {
   releaseYear,
 } from "@/lib/format";
 import { posterUrl } from "@/lib/image";
+import { detailsToMovie } from "@/lib/mappers";
 import { getMovie, TmdbError } from "@/lib/tmdb";
-import type { MovieDetails, TmdbMovie } from "@/lib/tmdb.types";
+import type { MovieDetails } from "@/lib/tmdb.types";
 
 type PageProps = {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
 /**
  * Resolves the [slug] segment to a movie. Only the leading id is load-bearing;
  * a malformed slug or a TMDB 404 maps to Next's notFound() (a real 404). Called
  * from both the page and generateMetadata — Next's data cache dedupes the fetch.
+ *
+ * Adult/softcore titles are treated as notFound() too: unlike the discover grid,
+ * this page fetches a movie by id directly, so this is the only spot that keeps
+ * a flagged title (and its data) from reaching the client via a direct URL.
  */
 async function resolveMovie(slug: string): Promise<MovieDetails> {
   const id = parseMovieId(slug);
   if (id === null) notFound();
   try {
-    return await getMovie(id);
+    const movie = await getMovie(id);
+    if (movie.adult || movie.softcore) notFound();
+    return movie;
   } catch (error) {
     if (error instanceof TmdbError && error.status === 404) notFound();
     throw error;
@@ -41,15 +49,27 @@ export async function generateMetadata({
 }: PageProps): Promise<Metadata> {
   const { slug } = await params;
   const movie = await resolveMovie(slug);
+
+  // Dev logging - so I can see what the movie object looks like
+  if (process.env.NODE_ENV === "development") {
+    console.log("movie:", movie);
+  }
   return {
     title: `${movie.title} — Now Showing`,
     description: movie.overview || undefined,
   };
 }
 
-export default async function MoviePage({ params }: PageProps) {
+export default async function MoviePage({ params, searchParams }: PageProps) {
   const { slug } = await params;
   const movie = await resolveMovie(slug);
+
+  // The grid encodes its current filter state into ?back=… when linking here,
+  // so "Back to the grid" can return to the exact filtered view (falling back
+  // to the unfiltered home when arrived at directly).
+  const back = (await searchParams).back;
+  const backQuery = Array.isArray(back) ? back[0] : back;
+  const backHref = backQuery ? `/?${backQuery}` : "/";
 
   // Normalize the URL: a bare id or a stale title tail redirects to the
   // canonical `{id}-{title}` slug. Permanent (308) since the id is the stable
@@ -58,28 +78,12 @@ export default async function MoviePage({ params }: PageProps) {
   if (slug !== canonical) permanentRedirect(`/movie/${canonical}`);
 
   const year = releaseYear(movie.release_date);
-
-  // The favorites store works with the list-shaped TmdbMovie; adapt the
-  // richer detail payload so a movie favorited here renders as a card later.
-  const asMovie: TmdbMovie = {
-    id: movie.id,
-    title: movie.title,
-    overview: movie.overview,
-    poster_path: movie.poster_path,
-    backdrop_path: movie.backdrop_path,
-    release_date: movie.release_date,
-    vote_average: movie.vote_average,
-    vote_count: movie.vote_count,
-    genre_ids: movie.genres.map((genre) => genre.id),
-    popularity: 0,
-    adult: movie.adult,
-    softcore: movie.softcore,
-  };
+  const asMovie = detailsToMovie(movie);
 
   return (
     <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-12 sm:py-16">
       <Link
-        href="/"
+        href={backHref}
         className="text-sm font-semibold text-warm transition-colors hover:text-ink"
       >
         ← Back to the grid
@@ -87,7 +91,7 @@ export default async function MoviePage({ params }: PageProps) {
 
       <article className="mt-8 animate-fade-up overflow-hidden rounded-2xl bg-paper shadow-card">
         {movie.backdrop_path && (
-          <div className="relative aspect-[21/9] bg-cream">
+          <div className="relative aspect-21/9 bg-cream">
             <Image
               src={posterUrl(movie.backdrop_path, "w780")}
               alt=""
@@ -101,7 +105,7 @@ export default async function MoviePage({ params }: PageProps) {
 
         <div className="flex flex-col gap-6 p-6 sm:flex-row sm:p-10">
           {movie.poster_path && (
-            <div className="relative -mt-20 aspect-[2/3] w-32 shrink-0 self-start overflow-hidden rounded-xl shadow-card sm:-mt-28 sm:w-44">
+            <div className="relative -mt-20  aspect-2/3 w-32 shrink-0 self-start overflow-hidden rounded-xl shadow-card sm:-mt-28 sm:w-44">
               <Image
                 src={posterUrl(movie.poster_path, "w342")}
                 alt={`Poster for ${movie.title}`}

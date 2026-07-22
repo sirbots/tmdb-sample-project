@@ -1,7 +1,9 @@
 "use client";
 
+import { DEFAULT_SORT } from "@/lib/constants";
 import { useFavorites } from "@/lib/favorites";
-import type { ViewMode } from "@/lib/constants";
+import { movieQueryToParams, type ViewMode } from "@/lib/query";
+import EmptyState from "./EmptyState";
 import MovieGrid from "./MovieGrid";
 
 /**
@@ -14,12 +16,21 @@ export default function FavoritesSection({ view }: { view: ViewMode }) {
 
   if (favorites.length === 0) {
     return (
-      <p className="rounded-2xl bg-paper p-10 text-center text-warm shadow-card">
+      <EmptyState>
         Click the <span className="text-ink">★</span> on any movie to add it to
         your favorites.
-      </p>
+      </EmptyState>
     );
   }
 
-  return <MovieGrid movies={favorites} view={view} />;
+  const backParams = movieQueryToParams({
+    genreId: undefined,
+    sort: DEFAULT_SORT,
+    view,
+    favorites: true,
+    hitsOnly: false,
+    page: 1,
+  }).toString();
+
+  return <MovieGrid movies={favorites} view={view} backParams={backParams} />;
 }
