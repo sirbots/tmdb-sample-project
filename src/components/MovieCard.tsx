@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 
-import { releaseYear } from "@/lib/format";
+import { movieSlug, releaseYear } from "@/lib/format";
 import { posterUrl } from "@/lib/image";
 import type { TmdbMovie } from "@/lib/tmdb.types";
 import RatingBadge from "./RatingBadge";
@@ -28,7 +28,7 @@ export default function MovieCard({
 
   return (
     <Link
-      href={`/movie/${movie.id}`}
+      href={`/movie/${movieSlug(movie.id, movie.title)}`}
       className="group block h-full rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-lime"
     >
       <article className="h-full overflow-hidden rounded-2xl bg-paper shadow-card transition-all duration-300 group-hover:-translate-y-1 group-hover:shadow-card-hover">

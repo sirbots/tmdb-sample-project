@@ -16,6 +16,10 @@ test.describe("movie discovery", () => {
     page,
   }) => {
     await page.goto("/");
+    // Wait for the streamed grid so the client controls have hydrated.
+    await expect(
+      page.getByRole("img", { name: /^Poster for/ }).first(),
+    ).toBeVisible();
     await page.getByLabel("Filter by genre").selectOption({ label: "Horror" });
     await expect(page).toHaveURL(/genre=27/);
     await expect(
@@ -31,6 +35,10 @@ test.describe("movie discovery", () => {
 
   test("switching to list view is reflected in the URL", async ({ page }) => {
     await page.goto("/");
+    // Wait for the streamed grid so the client controls have hydrated.
+    await expect(
+      page.getByRole("img", { name: /^Poster for/ }).first(),
+    ).toBeVisible();
     await page.getByRole("button", { name: "List view" }).click();
     await expect(page).toHaveURL(/view=list/);
   });

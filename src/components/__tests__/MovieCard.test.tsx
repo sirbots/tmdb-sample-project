@@ -29,9 +29,12 @@ describe("MovieCard", () => {
     ).toBeInTheDocument();
   });
 
-  it("links to the movie's detail page", () => {
+  it("links to the movie's detail page using an id-led slug", () => {
     render(<MovieCard movie={baseMovie} />);
-    expect(screen.getByRole("link")).toHaveAttribute("href", "/movie/42");
+    expect(screen.getByRole("link")).toHaveAttribute(
+      "href",
+      "/movie/42-interstellar",
+    );
   });
 
   it("falls back to a dash when the release date is missing", () => {

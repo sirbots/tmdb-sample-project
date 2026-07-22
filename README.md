@@ -62,6 +62,16 @@ The design goal was to lean on the framework rather than around it.
   whitelists genre ids and sort keys; anything unknown falls back to a default,
   so nothing user-supplied reaches the TMDB request unchecked.
 
+### Detail-page slugs
+
+Movie detail URLs are SEO-friendly slugs: `/movie/{id}-{title}`, e.g.
+`/movie/157336-interstellar`. Only the leading id is load-bearing —
+`parseMovieId` (`src/lib/format.ts`) reads it and the title tail is cosmetic.
+The route (`src/app/movie/[slug]/page.tsx`) normalizes the URL: a bare id or a
+stale title tail is redirected to the canonical slug, and anything that doesn't
+start with an id is a 404. (The redirect is temporary rather than permanent
+because a movie's title — and therefore its canonical slug — can change.)
+
 ### Errors and status codes
 
 - Every TMDB failure is logged once, server-side, in `tmdb.ts`

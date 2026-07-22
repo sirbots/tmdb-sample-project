@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { releaseYear } from "../format";
+import { movieSlug, parseMovieId, releaseYear, slugify } from "../format";
 
 describe("releaseYear", () => {
   it("extracts the year from an ISO date", () => {
@@ -9,5 +9,52 @@ describe("releaseYear", () => {
 
   it("returns an em dash for an empty date", () => {
     expect(releaseYear("")).toBe("—");
+  });
+});
+
+describe("slugify", () => {
+  it("lowercases and hyphenates", () => {
+    expect(slugify("The Empire Strikes Back")).toBe(
+      "the-empire-strikes-back",
+    );
+  });
+
+  it("strips accents and punctuation", () => {
+    expect(slugify("Amélie: a café story!")).toBe("amelie-a-cafe-story");
+  });
+
+  it("collapses repeated separators and trims edges", () => {
+    expect(slugify("  Spider-Man / Into the  Verse  ")).toBe(
+      "spider-man-into-the-verse",
+    );
+  });
+
+  it("returns an empty string for non-slug-able text", () => {
+    expect(slugify("寄生虫")).toBe("");
+  });
+});
+
+describe("movieSlug", () => {
+  it("joins the id and slugified title", () => {
+    expect(movieSlug(157336, "Interstellar")).toBe("157336-interstellar");
+  });
+
+  it("falls back to the bare id when the title has no slug", () => {
+    expect(movieSlug(496243, "寄生虫")).toBe("496243");
+  });
+});
+
+describe("parseMovieId", () => {
+  it("reads the leading id from a full slug", () => {
+    expect(parseMovieId("157336-interstellar")).toBe(157336);
+  });
+
+  it("reads a bare id", () => {
+    expect(parseMovieId("157336")).toBe(157336);
+  });
+
+  it("rejects slugs that don't start with an id", () => {
+    expect(parseMovieId("interstellar")).toBeNull();
+    expect(parseMovieId("157336abc")).toBeNull();
   });
 });

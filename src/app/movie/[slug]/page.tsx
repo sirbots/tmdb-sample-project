@@ -1,28 +1,28 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import RatingBadge from "@/components/RatingBadge";
-import { releaseYear } from "@/lib/format";
+import { movieSlug, parseMovieId, releaseYear } from "@/lib/format";
 import { posterUrl } from "@/lib/image";
 import { getMovie, TmdbError } from "@/lib/tmdb";
 import type { MovieDetails } from "@/lib/tmdb.types";
 
 type PageProps = {
-  params: Promise<{ id: string }>;
+  params: Promise<{ slug: string }>;
 };
 
 /**
- * Resolves the [id] segment to a movie, mapping bad ids and TMDB 404s to
- * Next's notFound() (a real 404 response). Called from both the page and
- * generateMetadata — Next's data cache dedupes the underlying fetch.
+ * Resolves the [slug] segment to a movie. Only the leading id is load-bearing;
+ * a malformed slug or a TMDB 404 maps to Next's notFound() (a real 404). Called
+ * from both the page and generateMetadata — Next's data cache dedupes the fetch.
  */
-async function getMovieFromParams(params: PageProps["params"]): Promise<MovieDetails> {
-  const { id } = await params;
-  if (!/^\d+$/.test(id)) notFound();
+async function resolveMovie(slug: string): Promise<MovieDetails> {
+  const id = parseMovieId(slug);
+  if (id === null) notFound();
   try {
-    return await getMovie(Number(id));
+    return await getMovie(id);
   } catch (error) {
     if (error instanceof TmdbError && error.status === 404) notFound();
     throw error;
@@ -32,7 +32,8 @@ async function getMovieFromParams(params: PageProps["params"]): Promise<MovieDet
 export async function generateMetadata({
   params,
 }: PageProps): Promise<Metadata> {
-  const movie = await getMovieFromParams(params);
+  const { slug } = await params;
+  const movie = await resolveMovie(slug);
   return {
     title: `${movie.title} — Now Showing`,
     description: movie.overview || undefined,
@@ -40,7 +41,14 @@ export async function generateMetadata({
 }
 
 export default async function MoviePage({ params }: PageProps) {
-  const movie = await getMovieFromParams(params);
+  const { slug } = await params;
+  const movie = await resolveMovie(slug);
+
+  // Normalize the URL: a bare id or a stale title tail redirects to the
+  // canonical `{id}-{title}` slug (temporary, since titles can change).
+  const canonical = movieSlug(movie.id, movie.title);
+  if (slug !== canonical) redirect(`/movie/${canonical}`);
+
   const year = releaseYear(movie.release_date);
 
   return (

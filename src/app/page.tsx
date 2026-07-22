@@ -24,9 +24,9 @@ export default async function Home({ searchParams }: PageProps) {
           Find inspiration for your <em>next startup.</em>
         </h1>
         <p className="mt-4 max-w-xl text-warm-dark">
-          Shutting down a company is stressful. Take some time to relax and
-          reflect with a well-rated movie from The Movie Database. Filter by
-          genre, sort your way, and find tonight&apos;s watch.
+          Shutting down a company is stressful. Take some time to reflect and
+          find a new narrative with The Movie Database. Filter by genre, sort
+          your way, and find tonight&apos;s watch.
         </p>
       </header>
 
