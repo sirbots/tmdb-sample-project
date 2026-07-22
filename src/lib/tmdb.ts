@@ -1,7 +1,7 @@
 import "server-only";
 
 import { MIN_VOTE_COUNT, SORT_OPTIONS, type MovieQuery } from "./constants";
-import type { DiscoverMovieResponse } from "./tmdb.types";
+import type { DiscoverMovieResponse, MovieDetails } from "./tmdb.types";
 
 /** Overridable so E2E tests can point the app at an unreachable host. */
 const BASE_URL = process.env.TMDB_BASE_URL ?? "https://api.themoviedb.org/3";
@@ -77,4 +77,12 @@ export async function discoverMovies(
     params.with_genres = String(query.genreId);
   }
   return tmdbFetch<DiscoverMovieResponse>("/discover/movie", params);
+}
+
+/**
+ * GET /movie/{id}. Throws TmdbError(404) for unknown ids — the detail page
+ * maps that to Next's notFound().
+ */
+export async function getMovie(id: number): Promise<MovieDetails> {
+  return tmdbFetch<MovieDetails>(`/movie/${id}`, {});
 }

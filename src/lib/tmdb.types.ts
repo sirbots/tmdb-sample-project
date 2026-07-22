@@ -19,6 +19,21 @@ export interface TmdbMovie {
   popularity: number;
 }
 
+/** GET /movie/{id} — the fields the detail page consumes. */
+export interface MovieDetails {
+  id: number;
+  title: string;
+  tagline: string;
+  overview: string;
+  poster_path: string | null;
+  backdrop_path: string | null;
+  release_date: string;
+  runtime: number;
+  vote_average: number;
+  vote_count: number;
+  genres: Genre[];
+}
+
 export interface DiscoverMovieResponse {
   page: number;
   results: TmdbMovie[];

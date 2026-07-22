@@ -9,14 +9,17 @@ const selectClasses =
   "appearance-none rounded-full border border-ink/10 bg-paper px-4 py-2 pr-9 text-sm text-ink shadow-card transition-colors cursor-pointer hover:border-ink/30 focus:outline-none focus:ring-2 focus:ring-lime";
 
 /**
- * Genre + sort controls. State lives in the URL (?genre=…&sort=…), so the
- * server re-renders the grid on change and links stay shareable. useTransition
- * keeps the controls responsive and lets us dim them while the new list loads.
+ * Genre + sort controls and a grid/list view toggle. State lives in the URL
+ * (?genre=…&sort=…&view=…), so the server re-renders the grid on change and
+ * links stay shareable. useTransition keeps the controls responsive and lets
+ * us dim them while the new list loads.
  */
 export default function FilterSortBar() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
+
+  const view = searchParams.get("view") === "list" ? "list" : "grid";
 
   const updateParam = (key: string, value: string) => {
     const params = new URLSearchParams(searchParams);
@@ -69,7 +72,54 @@ export default function FilterSortBar() {
         </select>
         <SelectChevron />
       </label>
+
+      <div
+        role="group"
+        aria-label="Layout"
+        className="ml-auto inline-flex rounded-full border border-ink/10 bg-paper p-1 shadow-card"
+      >
+        <ViewButton
+          label="Grid view"
+          active={view === "grid"}
+          onClick={() => updateParam("view", "")}
+        >
+          ▦
+        </ViewButton>
+        <ViewButton
+          label="List view"
+          active={view === "list"}
+          onClick={() => updateParam("view", "list")}
+        >
+          ☰
+        </ViewButton>
+      </div>
     </div>
+  );
+}
+
+function ViewButton({
+  label,
+  active,
+  onClick,
+  children,
+}: {
+  label: string;
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-pressed={active}
+      onClick={onClick}
+      className={`cursor-pointer rounded-full px-3 py-1 text-sm transition-colors ${
+        active ? "bg-lime text-ink" : "text-warm hover:text-ink"
+      }`}
+    >
+      {children}
+    </button>
   );
 }
 

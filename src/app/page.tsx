@@ -2,6 +2,7 @@ import { Suspense } from "react";
 
 import FilterSortBar from "@/components/FilterSortBar";
 import MovieGridSection from "@/components/MovieGridSection";
+import SkeletonGrid from "@/components/SkeletonGrid";
 import { parseMovieParams } from "@/lib/constants";
 
 type PageProps = {
@@ -17,23 +18,21 @@ export default async function Home({ searchParams }: PageProps) {
     <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-12 sm:py-16">
       <header className="mb-10">
         <p className="text-sm font-semibold uppercase tracking-widest text-warm">
-          Movie discovery
+          Step 91: Movie discovery
         </p>
         <h1 className="mt-3 font-display text-5xl tracking-tight text-ink sm:text-7xl">
-          Now <em>showing.</em>
+          Find inspiration for your <em>next startup.</em>
         </h1>
         <p className="mt-4 max-w-xl text-warm-dark">
-          A hand-picked wall of well-rated movies from The Movie Database.
-          Filter by genre, sort your way, and find tonight&apos;s watch.
+          Shutting down a company is stressful. Take some time to relax and
+          reflect with a well-rated movie from The Movie Database. Filter by
+          genre, sort your way, and find tonight&apos;s watch.
         </p>
       </header>
 
       <FilterSortBar />
 
-      <Suspense
-        key={queryKey}
-        fallback={<p className="py-16 text-center text-warm">Loading movies…</p>}
-      >
+      <Suspense key={queryKey} fallback={<SkeletonGrid />}>
         <MovieGridSection query={query} />
       </Suspense>
     </main>

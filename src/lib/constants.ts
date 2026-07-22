@@ -44,10 +44,16 @@ export const DEFAULT_SORT: SortKey = "rating";
  */
 export const MIN_VOTE_COUNT = 200;
 
+/** Movies rated at or above this get a double-sized card in the grid. */
+export const FEATURED_RATING_THRESHOLD = 8.5;
+
+export type ViewMode = "grid" | "list";
+
 /** Normalized, validated query state derived from the URL. */
 export interface MovieQuery {
   genreId?: number;
   sort: SortKey;
+  view: ViewMode;
 }
 
 const first = (value: string | string[] | undefined): string | undefined =>
@@ -72,5 +78,7 @@ export function parseMovieParams(
   const sort =
     rawSort && rawSort in SORT_OPTIONS ? (rawSort as SortKey) : DEFAULT_SORT;
 
-  return { genreId: validGenreId, sort };
+  const view: ViewMode = first(searchParams.view) === "list" ? "list" : "grid";
+
+  return { genreId: validGenreId, sort, view };
 }

@@ -1,0 +1,121 @@
+import type { Metadata } from "next";
+import Image from "next/image";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+
+import RatingBadge from "@/components/RatingBadge";
+import { posterUrl } from "@/lib/image";
+import { getMovie, TmdbError } from "@/lib/tmdb";
+import type { MovieDetails } from "@/lib/tmdb.types";
+
+type PageProps = {
+  params: Promise<{ id: string }>;
+};
+
+/**
+ * Resolves the [id] segment to a movie, mapping bad ids and TMDB 404s to
+ * Next's notFound() (a real 404 response). Called from both the page and
+ * generateMetadata — Next's data cache dedupes the underlying fetch.
+ */
+async function getMovieFromParams(params: PageProps["params"]): Promise<MovieDetails> {
+  const { id } = await params;
+  if (!/^\d+$/.test(id)) notFound();
+  try {
+    return await getMovie(Number(id));
+  } catch (error) {
+    if (error instanceof TmdbError && error.status === 404) notFound();
+    throw error;
+  }
+}
+
+export async function generateMetadata({
+  params,
+}: PageProps): Promise<Metadata> {
+  const movie = await getMovieFromParams(params);
+  return {
+    title: `${movie.title} — Now Showing`,
+    description: movie.overview || undefined,
+  };
+}
+
+export default async function MoviePage({ params }: PageProps) {
+  const movie = await getMovieFromParams(params);
+  const year = movie.release_date ? movie.release_date.slice(0, 4) : "—";
+
+  return (
+    <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-12 sm:py-16">
+      <Link
+        href="/"
+        className="text-sm font-semibold text-warm transition-colors hover:text-ink"
+      >
+        ← Back to the grid
+      </Link>
+
+      <article className="mt-8 animate-fade-up overflow-hidden rounded-2xl bg-paper shadow-card">
+        {movie.backdrop_path && (
+          <div className="relative aspect-[21/9] bg-cream">
+            <Image
+              src={posterUrl(movie.backdrop_path, "w780")}
+              alt=""
+              fill
+              preload
+              sizes="(max-width: 1024px) 100vw, 1024px"
+              className="object-cover"
+            />
+          </div>
+        )}
+
+        <div className="flex flex-col gap-6 p-6 sm:flex-row sm:p-10">
+          {movie.poster_path && (
+            <div className="relative -mt-20 aspect-[2/3] w-32 shrink-0 self-start overflow-hidden rounded-xl shadow-card sm:-mt-28 sm:w-44">
+              <Image
+                src={posterUrl(movie.poster_path, "w342")}
+                alt={`Poster for ${movie.title}`}
+                fill
+                sizes="176px"
+                className="object-cover"
+              />
+            </div>
+          )}
+
+          <div className="min-w-0">
+            <h1 className="font-display text-3xl tracking-tight text-ink sm:text-5xl">
+              {movie.title}
+            </h1>
+            {movie.tagline && (
+              <p className="mt-2 font-display italic text-warm-dark">
+                {movie.tagline}
+              </p>
+            )}
+
+            <div className="mt-4 flex flex-wrap items-center gap-3 text-sm text-warm">
+              <RatingBadge rating={movie.vote_average} />
+              <span>{year}</span>
+              {movie.runtime > 0 && <span>{movie.runtime} min</span>}
+              <span>{movie.vote_count.toLocaleString()} votes</span>
+            </div>
+
+            {movie.genres.length > 0 && (
+              <ul className="mt-4 flex flex-wrap gap-2">
+                {movie.genres.map((genre) => (
+                  <li
+                    key={genre.id}
+                    className="rounded-full border border-ink/10 px-3 py-1 text-xs text-warm-dark"
+                  >
+                    {genre.name}
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {movie.overview && (
+              <p className="mt-6 max-w-2xl leading-relaxed text-warm-dark">
+                {movie.overview}
+              </p>
+            )}
+          </div>
+        </div>
+      </article>
+    </main>
+  );
+}

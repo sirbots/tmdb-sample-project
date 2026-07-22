@@ -22,5 +22,5 @@ export default async function MovieGridSection({
     );
   }
 
-  return <MovieGrid movies={results} />;
+  return <MovieGrid movies={results} view={query.view} />;
 }
