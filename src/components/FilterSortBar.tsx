@@ -40,9 +40,9 @@ export default function FilterSortBar() {
       }`}
       aria-busy={isPending}
     >
-      <label className="relative inline-flex items-center">
-        <span className="sr-only">Filter by genre</span>
+      <div className="relative inline-flex items-center">
         <select
+          aria-label="Filter by genre"
           className={selectClasses}
           value={searchParams.get("genre") ?? ""}
           onChange={(e) => updateParam("genre", e.target.value)}
@@ -55,11 +55,11 @@ export default function FilterSortBar() {
           ))}
         </select>
         <SelectChevron />
-      </label>
+      </div>
 
-      <label className="relative inline-flex items-center">
-        <span className="sr-only">Sort by</span>
+      <div className="relative inline-flex items-center">
         <select
+          aria-label="Sort by"
           className={selectClasses}
           value={searchParams.get("sort") ?? DEFAULT_SORT}
           onChange={(e) => updateParam("sort", e.target.value)}
@@ -71,7 +71,7 @@ export default function FilterSortBar() {
           ))}
         </select>
         <SelectChevron />
-      </label>
+      </div>
 
       <div
         role="group"
