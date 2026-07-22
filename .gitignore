@@ -24,8 +24,8 @@
 # production
 /build
 
-# local tooling
-.claude/
+# local tooling — share Claude Code project artifacts, keep personal settings private
+.claude/settings.local.json
 
 # misc
 .DS_Store
