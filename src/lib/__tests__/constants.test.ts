@@ -8,6 +8,7 @@ describe("parseMovieParams", () => {
       genreId: undefined,
       sort: DEFAULT_SORT,
       view: "grid",
+      favorites: false,
     });
   });
 

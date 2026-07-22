@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 
+import FavoritesSection from "@/components/FavoritesSection";
 import FilterSortBar from "@/components/FilterSortBar";
 import MovieGridSection from "@/components/MovieGridSection";
 import SkeletonGrid from "@/components/SkeletonGrid";
@@ -32,9 +33,15 @@ export default async function Home({ searchParams }: PageProps) {
 
       <FilterSortBar />
 
-      <Suspense key={queryKey} fallback={<SkeletonGrid />}>
-        <MovieGridSection query={query} />
-      </Suspense>
+      {/* Favorites live in localStorage, so that view is client-rendered and
+          skips the server fetch; discover results stream through Suspense. */}
+      {query.favorites ? (
+        <FavoritesSection view={query.view} />
+      ) : (
+        <Suspense key={queryKey} fallback={<SkeletonGrid />}>
+          <MovieGridSection query={query} />
+        </Suspense>
+      )}
     </main>
   );
 }

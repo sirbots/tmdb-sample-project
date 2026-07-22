@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // environment. Stub it so the unit under test can be imported here.
 vi.mock("server-only", () => ({}));
 
-import { discoverMovies, getMovie, TmdbError } from "../tmdb";
+import { discoverMovies, getMovie, surpriseMovie, TmdbError } from "../tmdb";
 
 const okResponse = (body: unknown): Response =>
   ({
@@ -36,7 +36,12 @@ describe("tmdb data layer", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(okResponse({ results: [] }));
 
-    await discoverMovies({ genreId: 878, sort: "newest", view: "grid" });
+    await discoverMovies({
+      genreId: 878,
+      sort: "newest",
+      view: "grid",
+      favorites: false,
+    });
 
     const url = new URL(fetchMock.mock.calls[0][0] as URL);
     expect(url.pathname).toBe("/3/discover/movie");
@@ -52,7 +57,7 @@ describe("tmdb data layer", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(okResponse({ results: [] }));
 
-    await discoverMovies({ sort: "rating", view: "grid" });
+    await discoverMovies({ sort: "rating", view: "grid", favorites: false });
 
     const url = new URL(fetchMock.mock.calls[0][0] as URL);
     expect(url.searchParams.has("with_genres")).toBe(false);
@@ -65,7 +70,7 @@ describe("tmdb data layer", () => {
       .mockImplementation(() => {});
 
     await expect(
-      discoverMovies({ sort: "rating", view: "grid" }),
+      discoverMovies({ sort: "rating", view: "grid", favorites: false }),
     ).rejects.toMatchObject({ status: 401 });
     expect(consoleError).toHaveBeenCalledOnce();
   });
@@ -84,8 +89,38 @@ describe("tmdb data layer", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
 
     await expect(
-      discoverMovies({ sort: "rating", view: "grid" }),
+      discoverMovies({ sort: "rating", view: "grid", favorites: false }),
     ).rejects.toMatchObject({ status: 500 });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("surpriseMovie requests only movies rated >= 7 and returns one", async () => {
+    const results = [
+      { id: 1, title: "One", vote_average: 7.2 },
+      { id: 2, title: "Two", vote_average: 8.1 },
+      { id: 3, title: "Three", vote_average: 9.0 },
+    ];
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(okResponse({ results }));
+
+    const movie = await surpriseMovie(1234567890);
+
+    const url = new URL(fetchMock.mock.calls[0][0] as URL);
+    expect(url.searchParams.get("vote_average.gte")).toBe("7");
+    expect(results).toContainEqual(movie);
+  });
+
+  it("surpriseMovie is deterministic for a given seed", async () => {
+    const results = Array.from({ length: 20 }, (_, i) => ({
+      id: i,
+      title: `Movie ${i}`,
+      vote_average: 7 + i / 20,
+    }));
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(okResponse({ results }));
+
+    const first = await surpriseMovie(42);
+    const second = await surpriseMovie(42);
+    expect(first).toEqual(second);
   });
 });

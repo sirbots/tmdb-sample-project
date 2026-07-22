@@ -35,7 +35,7 @@ The first `npm run test:e2e` run needs browsers: `npx playwright install chromiu
 | Sort by a chosen property | API `sort_by` (top rated / most popular / newest) |
 | Grid of cards: poster, title, +1 property | `MovieCard` — poster, title, release **year** + **rating** badge |
 | One interactive element | hover lift + poster zoom; whole card links to a detail page |
-| Extras | responsive grid, filter/sort UI, list-view toggle, rating-based sizing, CSS transitions, staggered entrance animations |
+| Extras | responsive grid, filter/sort UI, list-view toggle, rating-based sizing, CSS transitions, staggered entrance animations, favorites, "Surprise me" |
 
 ## Architecture
 
@@ -61,6 +61,22 @@ The design goal was to lean on the framework rather than around it.
 - **Validation on the server.** `parseMovieParams` (`src/lib/constants.ts`)
   whitelists genre ids and sort keys; anything unknown falls back to a default,
   so nothing user-supplied reaches the TMDB request unchecked.
+
+### Favorites and "Surprise me"
+
+- **Favorites** are stored in `localStorage` (`src/lib/favorites.ts`). Each
+  card and the detail page have a star (`FavoriteButton`); toggling one updates
+  the store, and a `useSyncExternalStore` hook keeps every star and the
+  favorites grid in sync (even across tabs). The whole movie object is stored,
+  so the "Show favorites" view (`?favorites=1`) renders from localStorage with
+  no refetch, regardless of the current genre filter. Empty state prompts the
+  user to star something.
+- **"Surprise me"** hits `GET /api/surprise?seed={timestamp}`, a route handler
+  that asks TMDB for a random movie rated ≥ 7.0 and returns its slug; the client
+  then navigates there. This is the one place a route handler earns its keep —
+  the random pick needs the server-only API key — and it reuses `movieSlug` and
+  `TmdbError` from the shared libs. The click timestamp seeds a small
+  deterministic PRNG and busts any cache.
 
 ### Detail-page slugs
 

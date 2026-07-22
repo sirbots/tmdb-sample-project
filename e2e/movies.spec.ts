@@ -45,7 +45,12 @@ test.describe("movie discovery", () => {
 
   test("clicking a card opens its detail page", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("img", { name: /^Poster for/ }).first().click();
+    // Click the card's details link (the poster animates on hover, which
+    // makes it an unstable click target).
+    await page
+      .getByRole("link", { name: /^View details for/ })
+      .first()
+      .click();
     await expect(page).toHaveURL(/\/movie\/\d+/);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   });
@@ -54,5 +59,40 @@ test.describe("movie discovery", () => {
     const response = await page.goto("/movie/999999999");
     expect(response?.status()).toBe(404);
     await expect(page.getByText("404")).toBeVisible();
+  });
+
+  test("shows a prompt when favorites is empty, then lists a starred movie", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await expect(
+      page.getByRole("img", { name: /^Poster for/ }).first(),
+    ).toBeVisible();
+
+    // Empty state first.
+    await page.getByRole("button", { name: /show favorites/i }).click();
+    await expect(page).toHaveURL(/favorites=1/);
+    await expect(page.getByText(/add it to\s+your favorites/i)).toBeVisible();
+
+    // Star the first movie, then it should appear under favorites.
+    await page.getByRole("button", { name: /show favorites/i }).click();
+    const firstStar = page
+      .getByRole("button", { name: /add .* to favorites/i })
+      .first();
+    await firstStar.click();
+    await page.getByRole("button", { name: /show favorites/i }).click();
+    await expect(
+      page.getByRole("img", { name: /^Poster for/ }),
+    ).toHaveCount(1);
+  });
+
+  test("Surprise me navigates to a highly-rated movie", async ({ page }) => {
+    await page.goto("/");
+    await expect(
+      page.getByRole("img", { name: /^Poster for/ }).first(),
+    ).toBeVisible();
+    await page.getByRole("button", { name: /surprise me/i }).click();
+    await expect(page).toHaveURL(/\/movie\/\d+/);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   });
 });

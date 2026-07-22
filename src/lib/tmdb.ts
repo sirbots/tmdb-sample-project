@@ -1,7 +1,16 @@
 import "server-only";
 
 import { MIN_VOTE_COUNT, SORT_OPTIONS, type MovieQuery } from "./constants";
-import type { DiscoverMovieResponse, MovieDetails } from "./tmdb.types";
+import type {
+  DiscoverMovieResponse,
+  MovieDetails,
+  TmdbMovie,
+} from "./tmdb.types";
+
+/** "Surprise me" only draws from movies rated at least this high. */
+const SURPRISE_MIN_RATING = "7";
+/** Range of discover pages the surprise pick samples from, for variety. */
+const SURPRISE_MAX_PAGE = 20;
 
 /** Overridable so E2E tests can point the app at an unreachable host. */
 const BASE_URL = process.env.TMDB_BASE_URL ?? "https://api.themoviedb.org/3";
@@ -85,4 +94,29 @@ export async function discoverMovies(
  */
 export async function getMovie(id: number): Promise<MovieDetails> {
   return tmdbFetch<MovieDetails>(`/movie/${id}`, {});
+}
+
+/**
+ * Picks a random movie rated >= 7.0. The `seed` (the click timestamp) drives a
+ * tiny deterministic PRNG so a given click maps to a stable page and index;
+ * different clicks land on different movies.
+ */
+export async function surpriseMovie(seed: number): Promise<TmdbMovie | null> {
+  const fraction = (n: number) => {
+    const x = Math.sin(n) * 10000;
+    return x - Math.floor(x);
+  };
+
+  const page = Math.floor(fraction(seed) * SURPRISE_MAX_PAGE) + 1;
+  const data = await tmdbFetch<DiscoverMovieResponse>("/discover/movie", {
+    include_adult: "false",
+    "vote_average.gte": SURPRISE_MIN_RATING,
+    "vote_count.gte": String(MIN_VOTE_COUNT),
+    sort_by: "popularity.desc",
+    page: String(page),
+  });
+
+  if (data.results.length === 0) return null;
+  const index = Math.floor(fraction(seed * 1.3 + 7) * data.results.length);
+  return data.results[index] ?? data.results[0];
 }

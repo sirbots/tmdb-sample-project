@@ -54,6 +54,8 @@ export interface MovieQuery {
   genreId?: number;
   sort: SortKey;
   view: ViewMode;
+  /** When true, show the user's localStorage favorites instead of TMDB results. */
+  favorites: boolean;
 }
 
 const first = (value: string | string[] | undefined): string | undefined =>
@@ -80,5 +82,7 @@ export function parseMovieParams(
 
   const view: ViewMode = first(searchParams.view) === "list" ? "list" : "grid";
 
-  return { genreId: validGenreId, sort, view };
+  const favorites = first(searchParams.favorites) === "1";
+
+  return { genreId: validGenreId, sort, view, favorites };
 }

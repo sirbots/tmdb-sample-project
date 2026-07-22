@@ -3,11 +3,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
+import FavoriteButton from "@/components/FavoriteButton";
 import RatingBadge from "@/components/RatingBadge";
 import { movieSlug, parseMovieId, releaseYear } from "@/lib/format";
 import { posterUrl } from "@/lib/image";
 import { getMovie, TmdbError } from "@/lib/tmdb";
-import type { MovieDetails } from "@/lib/tmdb.types";
+import type { MovieDetails, TmdbMovie } from "@/lib/tmdb.types";
 
 type PageProps = {
   params: Promise<{ slug: string }>;
@@ -34,6 +35,11 @@ export async function generateMetadata({
 }: PageProps): Promise<Metadata> {
   const { slug } = await params;
   const movie = await resolveMovie(slug);
+
+  // Dev logging - so I can see what the movie object looks like
+  if (process.env.NODE_ENV === "development") {
+    console.log("movie:", movie);
+  }
   return {
     title: `${movie.title} — Now Showing`,
     description: movie.overview || undefined,
@@ -50,6 +56,21 @@ export default async function MoviePage({ params }: PageProps) {
   if (slug !== canonical) redirect(`/movie/${canonical}`);
 
   const year = releaseYear(movie.release_date);
+
+  // The favorites store works with the list-shaped TmdbMovie; adapt the
+  // richer detail payload so a movie favorited here renders as a card later.
+  const asMovie: TmdbMovie = {
+    id: movie.id,
+    title: movie.title,
+    overview: movie.overview,
+    poster_path: movie.poster_path,
+    backdrop_path: movie.backdrop_path,
+    release_date: movie.release_date,
+    vote_average: movie.vote_average,
+    vote_count: movie.vote_count,
+    genre_ids: movie.genres.map((genre) => genre.id),
+    popularity: 0,
+  };
 
   return (
     <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-12 sm:py-16">
@@ -88,9 +109,12 @@ export default async function MoviePage({ params }: PageProps) {
           )}
 
           <div className="min-w-0">
-            <h1 className="font-display text-3xl tracking-tight text-ink sm:text-5xl">
-              {movie.title}
-            </h1>
+            <div className="flex items-start justify-between gap-4">
+              <h1 className="font-display text-3xl tracking-tight text-ink sm:text-5xl">
+                {movie.title}
+              </h1>
+              <FavoriteButton movie={asMovie} className="shrink-0" />
+            </div>
             {movie.tagline && (
               <p className="mt-2 font-display italic text-warm-dark">
                 {movie.tagline}
